@@ -5,7 +5,7 @@
 Name:           maven
 Epoch:          1
 Version:        3.6.2
-Release:        3%{?dist}
+Release:        5%{?dist}
 Summary:        Java project management and project comprehension tool
 # maven itself is ASL 2.0
 # bundled slf4j is MIT
@@ -24,7 +24,7 @@ Patch2:         0002-Invoke-logback-via-reflection.patch
 Patch3:         0003-Use-non-shaded-HTTP-wagon.patch
 Patch4:         0004-Remove-dependency-on-powermock.patch
 
-BuildRequires:  maven-local
+BuildRequires:  maven-local-openjdk8
 BuildRequires:  %{?module_prefix}mvn(com.google.inject:guice::no_aop:)
 BuildRequires:  %{?module_prefix}mvn(commons-cli:commons-cli)
 BuildRequires:  mvn(commons-jxpath:commons-jxpath)
@@ -74,6 +74,8 @@ Summary: %{summary}
 %endif
 
 Requires: %{?module_prefix}%{name}-lib = %{epoch}:%{version}-%{release}
+Requires: %{?module_prefix}%{name}-jdk-binding
+Suggests: %{?module_prefix}%{name}-openjdk11 = %{epoch}:%{version}-%{release}
 
 %if 0%{?fedora}
 Requires(post): (alternatives if fedora-release >= 30 else chkconfig)
@@ -81,20 +83,6 @@ Requires(postun): (alternatives if fedora-release >= 30 else chkconfig)
 %else
 Requires(post): chkconfig
 Requires(postun): chkconfig
-%endif
-
-# Require full javapackages-tools since maven-script uses
-# /usr/share/java-utils/java-functions
-Requires: javapackages-tools
-
-Requires: java-11-openjdk-headless
-
-# Theoretically Maven might be usable with just JRE, but typical Maven
-# workflow requires full JDK, so we recommend it here.
-%if 0%{?fedora} || 0%{?rhel} > 7
-Recommends: java-11-openjdk-devel
-%else
-Requires: java-11-openjdk-devel
 %endif
 
 %if 0%{?module_prefix:1}
@@ -121,6 +109,28 @@ Provides:       bundled(slf4j) = %{bundled_slf4j_version}
 
 %description -n %{?module_prefix}%{name}-lib
 Core part of Apache Maven that can be used as a library.
+
+%package -n %{?module_prefix}%{name}-openjdk8
+Summary:        OpenJDK 8 binding for Maven
+RemovePathPostfixes: -openjdk8
+Provides: maven-jdk-binding = %{epoch}:%{version}-%{release}
+Requires: maven = %{epoch}:%{version}-%{release}
+Requires: java-1.8.0-openjdk-devel
+Conflicts: maven-jdk-binding
+
+%description -n %{?module_prefix}%{name}-openjdk8
+Configures Maven to run with OpenJDK 8.
+
+%package -n %{?module_prefix}%{name}-openjdk11
+Summary:        OpenJDK 11 binding for Maven
+RemovePathPostfixes: -openjdk11
+Provides: maven-jdk-binding = %{epoch}:%{version}-%{release}
+Requires: maven = %{epoch}:%{version}-%{release}
+Requires: java-11-openjdk-devel
+Conflicts: maven-jdk-binding
+
+%description -n %{?module_prefix}%{name}-openjdk11
+Configures Maven to run with OpenJDK 11.
 
 %{?javadoc_package}
 
@@ -210,9 +220,6 @@ ln -sf %{confdir}/settings.xml %{buildroot}%{homedir}/conf/settings.xml
 mv $M2_HOME/conf/logging %{buildroot}%{confdir}/
 ln -sf %{confdir}/logging %{buildroot}%{homedir}/conf
 
-install -d -m 755 %{buildroot}%{_sysconfdir}/java
-echo "JAVA_HOME=/usr/lib/jvm/java-11-openjdk" >%{buildroot}%{_sysconfdir}/java/maven.conf
-
 # Ghosts for alternatives
 install -d -m 755 %{buildroot}%{_bindir}/
 install -d -m 755 %{buildroot}%{_mandir}/man1/
@@ -226,6 +233,11 @@ ln -s %{homedir}/bin/mvnDebug %{buildroot}%{_bindir}/mvnDebug%{maven_version_suf
 ln -s %{homedir}/bin/mvn.1.gz %{buildroot}%{_mandir}/man1/mvn%{maven_version_suffix}.1.gz
 ln -s %{homedir}/bin/mvnDebug.1.gz %{buildroot}%{_mandir}/man1/mvnDebug%{maven_version_suffix}.1.gz
 %endif
+
+# JDK bindings
+install -d -m 755 %{buildroot}%{_javaconfdir}/
+echo JAVA_HOME=%{_jvmlibdir}/java-1.8.0-openjdk >%{buildroot}%{_javaconfdir}/maven.conf-openjdk8
+echo JAVA_HOME=%{_jvmlibdir}/java-11-openjdk >%{buildroot}%{_javaconfdir}/maven.conf-openjdk11
 
 
 %post -n %{?module_prefix}%{name}
@@ -260,10 +272,22 @@ update-alternatives --install %{_bindir}/mvn mvn %{homedir}/bin/mvn %{?maven_alt
 %{_mandir}/man1/mvn%{maven_version_suffix}.1.gz
 %{_mandir}/man1/mvnDebug%{maven_version_suffix}.1.gz
 %endif
-%config %{_sysconfdir}/java/maven.conf
+
+%files openjdk8
+%config %{_javaconfdir}/maven.conf-openjdk8
+
+%files openjdk11
+%config %{_javaconfdir}/maven.conf-openjdk11
 
 
 %changelog
+* Wed May 20 2020 Marian Koncek <mkoncek@redhat.com> - 1:3.6.2-5
+- Drop dependency on javapackages-tools
+
+* Sat Jan 25 2020 Mikolaj Izdebski <mizdebsk@redhat.com> - 1:3.6.2-4
+- Build with OpenJDK 8
+- Implement JDK bindings
+
 * Wed Dec 11 2019 Mikolaj Izdebski <mizdebsk@redhat.com> - 1:3.6.2-3
 - Require OpenJDK 11 for runtime
 
