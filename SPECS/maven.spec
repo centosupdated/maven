@@ -5,7 +5,7 @@
 Name:           maven
 Epoch:          1
 Version:        3.6.2
-Release:        4%{?dist}
+Release:        5%{?dist}
 Summary:        Java project management and project comprehension tool
 # maven itself is ASL 2.0
 # bundled slf4j is MIT
@@ -84,10 +84,6 @@ Requires(postun): (alternatives if fedora-release >= 30 else chkconfig)
 Requires(post): chkconfig
 Requires(postun): chkconfig
 %endif
-
-# Require full javapackages-tools since maven-script uses
-# /usr/share/java-utils/java-functions
-Requires: javapackages-tools
 
 %if 0%{?module_prefix:1}
 %description -n %{module_prefix}%{name}
@@ -285,6 +281,9 @@ update-alternatives --install %{_bindir}/mvn mvn %{homedir}/bin/mvn %{?maven_alt
 
 
 %changelog
+* Wed May 20 2020 Marian Koncek <mkoncek@redhat.com> - 1:3.6.2-5
+- Drop dependency on javapackages-tools
+
 * Sat Jan 25 2020 Mikolaj Izdebski <mizdebsk@redhat.com> - 1:3.6.2-4
 - Build with OpenJDK 8
 - Implement JDK bindings
